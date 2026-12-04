@@ -3821,7 +3821,7 @@
           var latitudeText = 'ละติจูด: ' + formatCoordinate(location.latitude, 'N', 'S');
           var longitudeText = 'ลองจิจูด: ' + formatCoordinate(location.longitude, 'E', 'W');
           if (compact) {
-            stampLines.push(formatCoordinate(location.latitude, 'N', 'S') + '   ' + formatCoordinate(location.longitude, 'E', 'W'));
+            // พิกัดย้ายไปไว้หลังบรรทัดวันที่ (ด้านล่าง)
           } else if (portrait) {
             stampLines.push(latitudeText, longitudeText);
           } else {
@@ -3831,6 +3831,9 @@
           var dateText = now.toLocaleDateString('th-TH', {timeZone:'Asia/Bangkok', calendar:'buddhist', day:'2-digit', month:'short', year:'numeric'});
           var timeText = now.toLocaleTimeString('th-TH', {timeZone:'Asia/Bangkok', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
           stampLines.push((compact ? '' : 'วันเวลา: ') + dateText + ' ' + timeText);
+          if (compact) {
+            stampLines.push(formatCoordinate(location.latitude, 'N', 'S') + '   ' + formatCoordinate(location.longitude, 'E', 'W'));
+          }
 
           // จัดข้อความให้ชิดขอบล่างของรูป แล้วปรับความสูงแผงให้พอดีกับโลโก้ + ข้อความ
           var lineStep = (portrait ? (isCg ? 35 : 42) : (isCg ? 29 : 39)) * unit;
@@ -3846,21 +3849,21 @@
           // White text keeps a dark outline for readable contrast.
           if (compact) {
             // กล่องเล็กโปร่งแสงชิดมุมซ้ายล่าง พอดีกับข้อความ
-            var cFont = (portrait ? 22 : 19) * unit, cStep = (portrait ? 28 : 24) * unit;
+            var cFont = (portrait ? 16 : 14) * unit, cStep = (portrait ? 20 : 18) * unit; // ตัวหนังสือเล็กลง ไม่บังหน้า
             var cMax = Math.min(canvas.width * (portrait ? 0.7 : 0.5), canvas.width - 24 * unit);
             var cText = 0;
             stampLines.forEach(function(line, index) {
               ctx.font = (index === 0 ? 'bold ' : '') + cFont + 'px Arial, sans-serif';
               cText = Math.max(cText, ctx.measureText(line).width);
             });
-            var cW = Math.min(cMax, cText + 24 * unit);
-            var cH = stampLines.length * cStep + 14 * unit;
-            var cX = 16 * unit, cY = (16 + 58 + 10) * unit; // ใต้แถวโลโก้+ป้ายด้านบน
+            var cW = Math.min(cMax, cText + 16 * unit);
+            var cH = stampLines.length * cStep + 10 * unit;
+            var cX = 12 * unit, cY = (12 + 40 + 6) * unit; // ใต้แถวโลโก้+ป้ายด้านบน (โลโก้สูง 40)
             ctx.fillStyle = 'rgba(5, 17, 30, 0.42)';
             ctx.fillRect(cX, cY, cW, cH);
             stampLines.forEach(function(line, index) {
-              drawStampText(ctx, line, cX + 10 * unit, cY + 8 * unit + cFont + index * cStep - 2 * unit,
-                cW - 20 * unit, cFont, 12 * unit, index === 0);
+              drawStampText(ctx, line, cX + 8 * unit, cY + 6 * unit + cFont + index * cStep - 2 * unit,
+                cW - 16 * unit, cFont, 9 * unit, index === 0);
             });
           } else {
           ctx.fillStyle = 'rgba(5, 17, 30, 0.46)';
@@ -3871,10 +3874,10 @@
             ctx.fillRect(0, panelTop, canvas.width, 5 * unit);
           }
 
-          var logoW = (topHeader ? 112 : cornerLogo ? 96 : 200) * unit;
-          var logoH = (topHeader ? 58 : cornerLogo ? 50 : 105) * unit;
-          var logoX = topHeader ? 16 * unit : cornerLogo ? canvas.width - 16 * unit - logoW : margin;
-          var logoY = topHeader ? 16 * unit : cornerLogo ? canvas.height - 16 * unit - logoH : panelTop + 15 * unit;
+          var logoW = (topHeader ? 76 : cornerLogo ? 96 : 200) * unit;   // โลโก้ด้านบนเล็กลง (เดิม 112x58)
+          var logoH = (topHeader ? 40 : cornerLogo ? 50 : 105) * unit;
+          var logoX = topHeader ? 12 * unit : cornerLogo ? canvas.width - 16 * unit - logoW : margin;
+          var logoY = topHeader ? 12 * unit : cornerLogo ? canvas.height - 16 * unit - logoH : panelTop + 15 * unit;
           ctx.fillStyle = 'rgba(255, 255, 255, 0.76)';
           ctx.fillRect(logoX, logoY, logoW, logoH);
           if (companyLogo && companyLogo.complete && companyLogo.naturalWidth) {
@@ -3900,10 +3903,10 @@
             : action === 'WORK_PHOTO' ? 'ภาพการทำงานในร้าน' : ('ลางาน · ' + (leaveType || ''));
           var badgeW = (isWorkPhoto && !topHeader)
             ? Math.min(330 * unit, canvas.width - margin * 2)
-            : (topHeader ? Math.min(250 * unit, canvas.width - logoX - logoW - 10 * unit - 16 * unit)
+            : (topHeader ? Math.min(165 * unit, canvas.width - logoX - logoW - 8 * unit - 12 * unit)   // กรอบเหลืองเล็กลง (เดิม 250)
               : Math.min(500 * unit, canvas.width - margin * 3 - logoW));
           var badgeH = (isWorkPhoto && !topHeader) ? 62 * unit : (topHeader ? logoH : 108 * unit);
-          var badgeX = (isWorkPhoto && !topHeader) ? margin : (topHeader ? logoX + logoW + 10 * unit : canvas.width - margin - badgeW);
+          var badgeX = (isWorkPhoto && !topHeader) ? margin : (topHeader ? logoX + logoW + 8 * unit : canvas.width - margin - badgeW);
           var badgeY = (isWorkPhoto && !topHeader) ? margin : logoY;
           if (isWorkPhoto && !topHeader) {
             // Keep only the WORK_PHOTO title at the upper-left; leave the
@@ -3921,10 +3924,10 @@
             ctx.fillStyle = 'rgba(255, 214, 0, 0.9)';
             ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
             ctx.fillStyle = '#18212A';
-            drawFitLine(ctx, badgeCode, badgeX + 8 * unit, badgeY + 27 * unit,
-              badgeW - 16 * unit, 25 * unit, 14 * unit, true);
-            drawFitLine(ctx, badgeThai, badgeX + 8 * unit, badgeY + 49 * unit,
-              badgeW - 16 * unit, 18 * unit, 12 * unit, true);
+            drawFitLine(ctx, badgeCode, badgeX + 6 * unit, badgeY + 18 * unit,
+              badgeW - 12 * unit, 17 * unit, 10 * unit, true);
+            drawFitLine(ctx, badgeThai, badgeX + 6 * unit, badgeY + 34 * unit,
+              badgeW - 12 * unit, 13 * unit, 9 * unit, true);
           } else {
             ctx.fillStyle = 'rgba(255, 214, 0, 0.86)';
             ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
