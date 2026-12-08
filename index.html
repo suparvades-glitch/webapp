@@ -2357,10 +2357,10 @@
       if (context.role === 'SUP') refreshLeaveBadge();
       updatePlanHome(context);
       var stEdit = context.state || {};
-      document.getElementById('homeWorkPhotoButton').classList.toggle('ready', !!((stEdit.checkedIn || stEdit.activeVisit) && !stEdit.checkedOut && !stEdit.leaveType));
+      document.getElementById('homeWorkPhotoButton').classList.toggle('ready', !!((stEdit.checkedIn || stEdit.activeVisit) && !stEdit.checkedOut));
       document.getElementById('homePhotosButton').style.display = actAs ? 'none' : '';
-      document.getElementById('homeEditStoreButton').style.display = (context.role === 'CG' && stEdit.checkedIn && !stEdit.checkedOut && !stEdit.storeEdited && !stEdit.leaveType) ? 'flex' : 'none';
-      document.getElementById('homeRetakePhotoButton').style.display = (context.role === 'CG' && stEdit.checkedIn && !stEdit.checkedOut && stEdit.storeEdited && !stEdit.photoRetaken && !stEdit.leaveType) ? 'flex' : 'none';
+      document.getElementById('homeEditStoreButton').style.display = (context.role === 'CG' && stEdit.checkedIn && !stEdit.checkedOut && !stEdit.storeEdited) ? 'flex' : 'none';
+      document.getElementById('homeRetakePhotoButton').style.display = (context.role === 'CG' && stEdit.checkedIn && !stEdit.checkedOut && stEdit.storeEdited && !stEdit.photoRetaken) ? 'flex' : 'none';
       ['changePasswordButton', 'homeChangePasswordButton'].forEach(function(id) {
         var el = document.getElementById(id);
         if (el) el.style.display = actAs ? 'none' : '';
@@ -2895,6 +2895,12 @@
         if (context.state.checkedIn && checkInRecord) {
           document.getElementById('fullName').value = checkInRecord.editedName || context.userName || '';
           document.getElementById('staffType').value = checkInRecord.staffType || '';
+        } else if (context.state.leaveType) {
+          // เจ้าของรหัสลางานวันนี้: คนมาแทนกรอกชื่อตัวเอง และบันทึกเป็น "หน่วยแทน"
+          if (document.getElementById('fullName').value.trim() === (context.userName || '')) {
+            document.getElementById('fullName').value = '';
+          }
+          document.getElementById('staffType').value = 'หน่วยแทน';
         } else if (!document.getElementById('fullName').value.trim()) {
           document.getElementById('fullName').value = context.userName || '';
         }
@@ -2928,7 +2934,9 @@
       var state = context.state;
       if (!context.hasSchedule) {
         setStatus('ไม่พบสาขาใน MASTER', context.message || 'ติดต่อผู้ดูแลให้ตรวจข้อมูลรหัสและสาขา', 'warn');
-      } else if (state.leaveType) {
+      } else if (state.leaveType && context.role === 'CG' && !state.checkedIn) {
+        setStatus('เจ้าของรหัสลางานวันนี้', 'คนมาแทน: กรอกชื่อตัวเอง เลือกสาขา แล้วเช็คอินได้ (บันทึกเป็นหน่วยแทน)', 'leave');
+      } else if (state.leaveType && context.role !== 'CG') {
         setStatus('บันทึกลางานแล้ว', state.leaveNote ? 'เหตุผล: ' + state.leaveNote : '', 'leave');
       } else if (state.activeVisit) {
         setStatus(context.role === 'CG' ? 'เช็คอินแล้ว · รอเช็คเอาท์' : 'รอเช็คเอาท์',
@@ -3004,10 +3012,12 @@
           // A CG must close the same visit before the daily flow is complete.
           // Keep CHECK_OUT as the only attendance action; work photos remain available.
           checkIn.disabled = true;
-          checkOut.disabled = blocked || isLeave || !hasStore || !hasCgDetails;
+          checkOut.disabled = blocked || !hasStore || !hasCgDetails;   // คนมาแทนเช็คเอาท์ได้แม้เจ้าของรหัสลา
           leaveToggle.disabled = blocked;
         } else {
-          checkIn.disabled = blocked || state.hadActivity || isLeave || !hasStore || !hasCgDetails;
+          // เจ้าของรหัสลา: คนมาแทนเช็คอินได้ (ต้องเป็น "หน่วยแทน")
+          checkIn.disabled = blocked || state.checkedIn || state.checkedOut || !hasStore || !hasCgDetails ||
+            (isLeave && document.getElementById('staffType').value !== 'หน่วยแทน');
           checkOut.disabled = true;
           leaveToggle.disabled = blocked;
         }
@@ -3016,24 +3026,25 @@
         checkOut.disabled = blocked || !state.activeVisit || isLeave || !hasStore;
         leaveToggle.disabled = blocked;
       }
-      workPhoto.disabled = blocked || isLeave || !state.checkInRecord || !hasStore || !hasCgDetails;
+      workPhoto.disabled = blocked || (isLeave && context.role !== 'CG') || !state.checkInRecord || !hasStore || !hasCgDetails;
       updateReadinessStatus(context);
     }
 
     function updateReadinessStatus(context) {
       if (!context || !context.hasSchedule || pendingAction || isBusy) return;
       var state = context.state || {};
-      if (state.leaveType || state.activeVisit || (context.role === 'CG' && state.checkedOut) ||
+      if ((state.leaveType && context.role !== 'CG') || state.activeVisit || (context.role === 'CG' && state.checkedOut) ||
           (context.role === 'SUP' && state.hadActivity)) return;
       if (context.role === 'CG') {
         if (!document.getElementById('fullName').value.trim()) {
-          setStatus('กรอกชื่อ–นามสกุลก่อน', 'ตรวจชื่อแล้วเลือกสาขา');
+          setStatus(state.leaveType ? 'เจ้าของรหัสลางานวันนี้ · กรอกชื่อคนมาแทน' : 'กรอกชื่อ–นามสกุลก่อน', 'ตรวจชื่อแล้วเลือกสาขา');
         } else if (!document.getElementById('staffType').value) {
           setStatus('เลือกประเภทกำลังพล', 'เลือกประจำหรือหน่วยแทน');
         } else if (!document.getElementById('store').value) {
           setStatus('', '');
         } else {
-          setStatus('พร้อมลงเวลา', 'เลข 1 ใน PLAN คือสาขาตามแพลน', 'good');
+          setStatus(state.leaveType ? 'พร้อมเช็คอินแทน' : 'พร้อมลงเวลา',
+            state.leaveType ? 'เจ้าของรหัสลางานวันนี้ · บันทึกเป็นหน่วยแทน' : 'เลข 1 ใน PLAN คือสาขาตามแพลน', 'good');
         }
       } else if (!document.getElementById('store').value) {
         setStatus('', '');
@@ -3130,7 +3141,8 @@
       var hasCgDetails = !currentContext || currentContext.role !== 'CG' ||
         (!!document.getElementById('fullName').value.trim() && !!document.getElementById('staffType').value);
       document.getElementById('fullName').disabled = isBusy || active || !currentContext || currentContext.role !== 'CG' || cgLockedAfterCheckIn;
-      document.getElementById('staffType').disabled = isBusy || active || !currentContext || currentContext.role !== 'CG' || cgLockedAfterCheckIn;
+      document.getElementById('staffType').disabled = isBusy || active || !currentContext || currentContext.role !== 'CG' || cgLockedAfterCheckIn ||
+        !!(currentContext && currentContext.state && currentContext.state.leaveType);   // เจ้าของรหัสลา: ล็อกเป็นหน่วยแทน
       var isLeaveFlow = active && pendingAction === 'LEAVE';
       var leaveDetailsReady = !!leaveNote.value.trim() && leaveDatesValid();
       photo.disabled = isBusy || !active || !hasStore || !hasCgDetails || isLeaveFlow;
@@ -3223,7 +3235,9 @@
       stopLiveStream();
       var video = document.getElementById('liveCamVideo');
       return navigator.mediaDevices.getUserMedia({
-        video: {facingMode: {ideal: liveFacing}, width: {ideal: 1024}, height: {ideal: 768}},
+        video: pendingAction === 'WORK_PHOTO'
+          ? {facingMode: {ideal: liveFacing}, width: {ideal: 1920}, height: {ideal: 1440}}   // ภาพการทำงาน: เซฟลงเครื่อง ใช้ความละเอียดสูง
+          : {facingMode: {ideal: liveFacing}, width: {ideal: 1024}, height: {ideal: 768}},
         audio: false
       }).then(function(stream) {
         liveStream = stream;
@@ -3268,7 +3282,8 @@
       var video = document.getElementById('liveCamVideo');
       if (!video.videoWidth) { showToast('กล้องยังไม่พร้อม รอสักครู่', true); return; }
       var canvas = document.createElement('canvas');
-      var liveScale = Math.min(1, 1000 / Math.max(video.videoWidth, video.videoHeight));   // ย่อตั้งแต่ตอนถ่าย เพื่อให้ขั้นต่อไปเร็ว
+      var isWorkShot = pendingAction === 'WORK_PHOTO';
+      var liveScale = Math.min(1, (isWorkShot ? 1920 : 1000) / Math.max(video.videoWidth, video.videoHeight));   // เช็คอิน/เอาท์: ย่อตั้งแต่ตอนถ่าย · ภาพการทำงาน: คงความละเอียด
       canvas.width = Math.round(video.videoWidth * liveScale);
       canvas.height = Math.round(video.videoHeight * liveScale);
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -3277,7 +3292,7 @@
         if (pendingAction === 'WORK_PHOTO') { queueWorkShot(blob); return; } // ภาพการทำงาน: กล้องไม่ปิด ถ่ายต่อได้เลย
         closeLiveCamera();
         previewPhoto(blob);
-      }, 'image/jpeg', 0.85);
+      }, 'image/jpeg', isWorkShot ? 0.95 : 0.85);
     }
 
     // ===== ถ่ายภาพการทำงานต่อเนื่อง: ถ่ายแล้วรูปเข้าถาดเองทันที ไม่ต้องกดยืนยัน =====
@@ -3775,7 +3790,10 @@
       return new Promise(function(resolve, reject) {
         var photo = new Image();
         photo.onload = function() {
-          var maxSide = 800;   // บีบรูปทุกครั้ง: ด้านยาวสุด 800px คุณภาพ 70% (ไฟล์ราว 60-100KB)
+          var isWorkPhotoOut = action === 'WORK_PHOTO';
+          // เช็คอิน/เช็คเอาท์ (อัปโหลดขึ้น Drive): บีบ ด้านยาวสุด 800px คุณภาพ 70% (ไฟล์ราว 60-100KB)
+          // ภาพการทำงาน (เซฟลงเครื่องเท่านั้น ไม่อัปโหลด): ด้านยาวสุด 1920px คุณภาพ 92% ให้ภาพชัด
+          var maxSide = isWorkPhotoOut ? 1920 : 800;
           var scale = Math.min(1, maxSide / Math.max(photo.width, photo.height));
           var canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.round(photo.width * scale));
@@ -3786,7 +3804,9 @@
           try { applyPhotoFilter(ctx, canvas.width, canvas.height, photoFilter); } catch (filterError) {}
           if (sourceUrl.indexOf('blob:') === 0) URL.revokeObjectURL(sourceUrl);
 
-          var unit = Math.max(1, Math.min(1.3, canvas.width / 900));
+          var unit = isWorkPhotoOut
+            ? Math.max(1, Math.min(3, Math.min(canvas.width, canvas.height) / 600))   // รูปใหญ่: ขยายลายน้ำตามสัดส่วน ให้ดูขนาดเท่าเดิม
+            : Math.max(1, Math.min(1.3, canvas.width / 900));
           var portrait = canvas.height >= canvas.width;
           var margin = 26 * unit;
           var isCg = currentContext.role === 'CG';
@@ -3810,7 +3830,8 @@
             stampLines.push('ประเภทกำลังพล: ' + ((checkInRecord && checkInRecord.staffType) || document.getElementById('staffType').value));
           }
           if (compact) {
-            stampLines.push(editedName + ' (' + currentContext.userCode + ')');
+            stampLines.push(editedName + ' (' + currentContext.userCode + ')' +
+              (isCg && currentContext.state.leaveType ? ' · แทน' : ''));
             stampLines.push(selectedStore ? selectedStore.label : getSelectedStoreLabel());
           } else stampLines.push('สาขา: ' + (selectedStore ? selectedStore.label : getSelectedStoreLabel()));
           if (isCg && !isWorkPhoto && !compact) {
@@ -3954,7 +3975,7 @@
             reader.onload = function() { resolve(reader.result); };
             reader.onerror = function() { reject(new Error('เตรียมรูปไม่สำเร็จ')); };
             reader.readAsDataURL(blob);
-          }, 'image/jpeg', 0.70);
+          }, 'image/jpeg', isWorkPhotoOut ? 0.92 : 0.70);
         };
         photo.onerror = function() {
           if (sourceUrl.indexOf('blob:') === 0) URL.revokeObjectURL(sourceUrl);
@@ -5939,6 +5960,10 @@
         if (m.status === 'LEAVE') {
           if (m.leaveStart) html += '<div class="team-line">📅 ลา ' + escapeHtml(fmtLeaveRange(m.leaveStart, m.leaveEnd)) + '</div>';
           html += '<div class="team-line">เหตุผล: ' + escapeHtml(m.leaveNote || '-') + '</div>';
+        }
+        if (m.onLeave && m.status !== 'LEAVE') {
+          html += '<div class="team-line">🔁 เจ้าของรหัสลางาน · คนมาแทนลงเวลา' +
+            (m.leaveNote ? ' (เหตุผลลา: ' + escapeHtml(m.leaveNote) + ')' : '') + '</div>';
         }
         if (m.storeList && m.storeList.length) {
           var plannedList = m.plannedStores || [];
