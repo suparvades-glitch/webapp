@@ -673,6 +673,12 @@
     .action-button.checkout .action-icon, .action-button.leave .action-icon { background: rgba(255,255,255,.5); }
     .action-button.checkout .action-copy small, .action-button.leave .action-copy small { opacity: .85; }
     ::placeholder { color: #5b6e81; opacity: 1; }
+    /* ADMIN: ถ่ายภาพการทำงาน */
+    #adminWorkScreen .admin-work-box { display: grid; gap: 14px; }
+    #adminWorkScreen .admin-work-box .action-button { min-height: 72px; }
+    #adminWorkScreen label.admin-work-label { font-weight: 700; color: #3d2c06; }
+    #adminWorkScreen .batch-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #adminWorkScreen .batch-thumb button { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 16px; line-height: 24px; padding: 0; }
   </style>
 <style id="premium-theme">
     /* ============================================================
@@ -933,8 +939,8 @@
     #storeEditModal .pop-btn.light { background: #fff; color: #14213d; border: 1.5px solid #d6dbe8; box-shadow: none; margin-top: 8px; }
   </style>
   <style id="batchCss">
-    #workBatchArea .batch-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
-    #workBatchArea .batch-thumb { position: relative; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; border: 1.5px solid #e8c25e; background: #eee; }
+    #adminWorkScreen .batch-thumbs, #workBatchArea .batch-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    #adminWorkScreen .batch-thumb, #workBatchArea .batch-thumb { position: relative; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; border: 1.5px solid #e8c25e; background: #eee; }
     #workBatchArea .batch-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     #workBatchArea .batch-thumb button { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; font-size: 15px; line-height: 24px; padding: 0; }
     #workBatchArea .action-button { margin-top: 8px; width: 100%; }
@@ -1176,6 +1182,10 @@
           <span class="home-nav-icon">📅</span>
           <span class="home-nav-copy"><strong>สรุปวันทำงานทุกเขต</strong><small>ตามรอบที่ตั้งในชีต PAY_PERIODS · ดาวน์โหลดได้</small></span>
         </button>
+        <button id="adminGoWork" class="home-nav-button team-nav" type="button">
+          <span class="home-nav-icon">📸</span>
+          <span class="home-nav-copy"><strong>ถ่ายภาพการทำงาน</strong><small>ประทับชื่อ วันเวลา พิกัด · เซฟลงเครื่อง ไม่ส่งขึ้นระบบ</small></span>
+        </button>
         <button id="adminGoAct" class="home-nav-button profile-nav" type="button">
           <span class="home-nav-icon">🛡️</span>
           <span class="home-nav-copy"><strong>เข้าใช้แทนซุป / CG</strong><small>ทำรายการแทนพนักงาน · ประทับว่า ADMIN ดำเนินการ</small></span>
@@ -1195,6 +1205,30 @@
   </main>
 
   <div id="actBanner" role="status"><span id="actBannerText"></span><button id="actExit" type="button">ออกจากโหมดนี้</button></div>
+
+  <main id="adminWorkScreen" class="team-wrap admin-wide" style="display:none">
+    <div class="team-top">
+      <button id="adminWorkBack" type="button" class="team-btn light">‹ กลับ</button>
+      <h1>📸 ถ่ายภาพการทำงาน</h1>
+    </div>
+    <p class="team-sub">รูปเซฟลงเครื่องเท่านั้น ไม่ส่งขึ้นระบบ · ประทับชื่อ วันเวลา และพิกัดบนรูป</p>
+    <div class="admin-work-box">
+      <label class="admin-work-label" for="adminWorkPlace">เลือกสาขา (จาก MASTER)</label>
+      <select id="adminWorkPlace"><option value="">กำลังโหลดสาขาจาก MASTER...</option></select>
+      <button id="adminWorkCamera" type="button" class="action-button confirm-button">📸 เปิดกล้องถ่ายภาพ</button>
+      <label for="adminWorkFile" class="action-button cancel-button">📷 ใช้กล้องของเครื่องแทน</label>
+      <input id="adminWorkFile" type="file" accept="image/*" capture="environment" style="display:none">
+      <div id="adminWorkTray" class="save-result-area" style="display:none">
+        <div id="adminWorkTitle" class="result-title"></div>
+        <div id="adminWorkThumbs" class="batch-thumbs"></div>
+        <button id="adminWorkSave" type="button" class="action-button save-mobile" style="display:flex">
+          <span class="gallery-icon">📲</span>
+          <span class="gallery-copy"><strong id="adminWorkSaveText">บันทึกทั้งหมดลงเครื่อง</strong><small>แตะครั้งเดียว · รูปทุกใบที่ถ่ายไว้</small></span>
+        </button>
+        <button id="adminWorkShare" type="button" class="action-button cancel-button">📤 แชร์ / ส่งเข้า LINE ทั้งหมด</button>
+      </div>
+    </div>
+  </main>
 
   <main id="adminActScreen" class="team-wrap admin-wide" style="display:none">
     <div class="team-top">
@@ -1807,6 +1841,15 @@
       document.getElementById('adminGoProfiles').addEventListener('click', openAdminProfiles);
       document.getElementById('adminGoAttend').addEventListener('click', openAdminAttend);
       document.getElementById('adminGoAct').addEventListener('click', openAdminAct);
+      document.getElementById('adminGoWork').addEventListener('click', openAdminWork);
+      document.getElementById('adminWorkBack').addEventListener('click', showAdminMenu);
+      document.getElementById('adminWorkCamera').addEventListener('click', startAdminWorkCamera);
+      document.getElementById('adminWorkFile').addEventListener('change', onAdminWorkFile);
+      document.getElementById('adminWorkPlace').addEventListener('change', function() {
+        try { localStorage.setItem('adminWorkPlace', this.value); } catch (e) {}
+      });
+      document.getElementById('adminWorkSave').addEventListener('click', saveWorkBatch);
+      document.getElementById('adminWorkShare').addEventListener('click', shareWorkBatch);
       document.getElementById('adminActBack').addEventListener('click', showAdminMenu);
       document.getElementById('adminActRefresh').addEventListener('click', loadActList);
       document.getElementById('adminActSearch').addEventListener('input', renderActList);
@@ -3264,6 +3307,12 @@
       document.getElementById('liveCam').style.display = 'flex';
       startLiveStream().catch(function(error) {
         closeLiveCamera();
+        if (adminWorkMode) {
+          adminWorkMode = false;
+          pendingAction = '';
+          showToast('เปิดกล้องในหน้านี้ไม่ได้ กรุณากด “ใช้กล้องของเครื่องแทน”', true);
+          return;
+        }
         useNativeCameraFallback('กล้องในหน้านี้ถูกบล็อก' + (error && error.name ? ' (' + error.name + ')' : ''));
       });
     }
@@ -3353,6 +3402,13 @@
 
     // กด “เสร็จ” ในกล้อง: ปิดกล้อง แล้วไปที่ถาดรูป (ถ้ายังไม่ได้ถ่ายเลย = ยกเลิกปกติ)
     function onLiveCamClose() {
+      if (adminWorkMode) {
+        closeLiveCamera();
+        adminWorkMode = false;
+        pendingAction = '';
+        renderAdminWork();
+        return;
+      }
       var wasWork = pendingAction === 'WORK_PHOTO';
       closeLiveCamera();
       if (!wasWork) return;
@@ -3815,7 +3871,7 @@
           var lineX = margin;
           var lineWidth = canvas.width - margin * 2 - (action === 'WORK_PHOTO' ? 112 * unit : 0);
           var selectedStore = getSelectedStore();
-          var checkInRecord = currentContext.state.checkInRecord;
+          var checkInRecord = (currentContext.state || {}).checkInRecord;
           var masterName = isCg
             ? ((checkInRecord && checkInRecord.masterName) || currentContext.userName)
             : currentContext.userName;
@@ -4044,10 +4100,11 @@
     function getSelectedStore() {
       if (!currentContext) return null;
       var key = document.getElementById('store').value;
-      return currentContext.stores.find(function(item) { return item.key === key; }) || null;
+      return (currentContext.stores || []).find(function(item) { return item.key === key; }) || null;
     }
 
     function getSelectedStoreLabel() {
+      if (currentContext && currentContext.role === 'ADMIN') return adminWorkPlaceText() || 'ผู้ดูแลระบบ';
       var store = getSelectedStore();
       return store ? store.label : '';
     }
@@ -4088,6 +4145,7 @@
     }
 
     function renderWorkBatch() {
+      renderAdminWork();
       var area = document.getElementById('workBatchArea');
       if (!workBatch.length) { area.style.display = 'none'; workPhotoNeedsSave = workShotsProcessing > 0; return; }
       workPhotoNeedsSave = !workBatchSaved || workShotsProcessing > 0;
@@ -4559,6 +4617,123 @@
     var actListData = null;
     var actStarting = false;
 
+    // ===== ADMIN: ถ่ายภาพการทำงาน (ใช้กล้อง/ถาดรูป/ลายน้ำชุดเดียวกับน้อง · เซฟลงเครื่องเท่านั้น) =====
+    var adminWorkMode = false;
+
+    function openAdminWork() {
+      hideAdminScreens();
+      document.getElementById('adminWorkScreen').style.display = 'block';
+      window.scrollTo(0, 0);
+      loadAdminWorkStores();
+      warmLocation(false);
+      renderAdminWork();
+    }
+
+    var adminWorkStoresLoaded = false;
+
+    /** สาขาทั้งหมดจาก MASTER แบ่งตามเขต (ใช้ข้อมูลชุดเดียวกับหน้าโปรไฟล์พนักงานทั้งหมด) */
+    function loadAdminWorkStores() {
+      if (adminWorkStoresLoaded) return;
+      var sel = document.getElementById('adminWorkPlace');
+      sel.innerHTML = '<option value="">กำลังโหลดสาขาจาก MASTER...</option>';
+      sel.disabled = true;
+      google.script.run
+        .withSuccessHandler(function(res) {
+          sel.innerHTML = '';
+          var none = document.createElement('option');
+          none.value = '';
+          none.textContent = '👉 แตะเพื่อเลือกสาขา';
+          sel.appendChild(none);
+          var count = 0;
+          ((res && res.zones) || []).forEach(function(z) {
+            var seen = {};
+            (z.members || []).forEach(function(m) {
+              (m.stores || []).forEach(function(label) { if (label) seen[label] = true; });
+            });
+            var labels = Object.keys(seen).sort();
+            if (!labels.length) return;
+            var group = document.createElement('optgroup');
+            group.label = 'เขต ' + z.zone;
+            labels.forEach(function(label) {
+              var opt = document.createElement('option');
+              opt.value = label;
+              opt.textContent = label;
+              group.appendChild(opt);
+              count++;
+            });
+            sel.appendChild(group);
+          });
+          sel.disabled = false;
+          adminWorkStoresLoaded = count > 0;
+          var saved = '';
+          try { saved = localStorage.getItem('adminWorkPlace') || ''; } catch (e) {}
+          if (saved && Array.prototype.some.call(sel.options, function(o) { return o.value === saved; })) sel.value = saved;
+          if (!count) none.textContent = 'ไม่พบสาขาใน MASTER';
+        })
+        .withFailureHandler(function(error) {
+          sel.innerHTML = '<option value="">โหลดสาขาไม่สำเร็จ · กด ‹ กลับ แล้วเข้าใหม่</option>';
+          sel.disabled = false;
+          showToast(error && error.message ? error.message : 'โหลดสาขาไม่สำเร็จ', true);
+        })
+        .getAllProfiles(sessionToken);
+    }
+
+    function adminWorkPlaceText() {
+      var el = document.getElementById('adminWorkPlace');
+      return el ? el.value.trim() : '';
+    }
+
+    function startAdminWorkCamera() {
+      if (!currentContext || currentContext.role !== 'ADMIN' || actAs) return;
+      if (workBatchSaved) { workBatch = []; workBatchSaved = false; }
+      adminWorkMode = true;
+      pendingAction = 'WORK_PHOTO';
+      warmLocation(true);
+      openLiveCamera();
+    }
+
+    function onAdminWorkFile(event) {
+      var file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file || !currentContext || currentContext.role !== 'ADMIN') return;
+      if (workBatchSaved) { workBatch = []; workBatchSaved = false; }
+      queueWorkShot(file);
+      renderAdminWork();
+    }
+
+    function renderAdminWork() {
+      var tray = document.getElementById('adminWorkTray');
+      if (!tray) return;
+      if (!workBatch.length && !workShotsProcessing) { tray.style.display = 'none'; return; }
+      tray.style.display = 'block';
+      document.getElementById('adminWorkTitle').textContent = workBatchSaved
+        ? '✅ บันทึกแล้ว ' + workBatch.length + ' รูป'
+        : '📷 ถ่ายแล้ว ' + workBatch.length + ' รูป' + (workShotsProcessing ? ' · กำลังประมวลผล ' + workShotsProcessing : '');
+      document.getElementById('adminWorkSaveText').textContent = 'บันทึกทั้งหมดลงเครื่อง (' + workBatch.length + ' รูป)';
+      var box = document.getElementById('adminWorkThumbs');
+      box.innerHTML = '';
+      workBatch.forEach(function(item, index) {
+        var wrap = document.createElement('div');
+        wrap.className = 'batch-thumb';
+        var img = document.createElement('img');
+        img.src = item.dataUrl;
+        img.alt = 'รูปที่ ' + (index + 1);
+        img.addEventListener('click', function() { openViewer(workBatch.map(function(w) { return w.dataUrl; }), index); });
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = '×';
+        del.setAttribute('aria-label', 'ลบรูปที่ ' + (index + 1));
+        del.addEventListener('click', function() {
+          workBatch.splice(index, 1);
+          if (!workBatch.length) workBatchSaved = false;
+          renderWorkBatch();
+        });
+        wrap.appendChild(img);
+        wrap.appendChild(del);
+        box.appendChild(wrap);
+      });
+    }
+
     function openAdminAct() {
       hideAdminScreens();
       document.getElementById('adminActScreen').style.display = 'block';
@@ -4676,7 +4851,7 @@
     }
 
     function hideAdminScreens() {
-      ['workDaysScreen', 'adminDashboard', 'adminMenu', 'adminProfilesScreen', 'adminAttendScreen', 'adminActScreen'].forEach(function(id) {
+      ['workDaysScreen', 'adminDashboard', 'adminMenu', 'adminProfilesScreen', 'adminAttendScreen', 'adminActScreen', 'adminWorkScreen'].forEach(function(id) {
         var el = document.getElementById(id);
         if (el) el.style.display = 'none';
       });
