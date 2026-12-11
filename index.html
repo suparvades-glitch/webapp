@@ -3277,11 +3277,17 @@
     function startLiveStream() {
       stopLiveStream();
       var video = document.getElementById('liveCamVideo');
+      var wantHigh = pendingAction === 'WORK_PHOTO';
       return navigator.mediaDevices.getUserMedia({
-        video: pendingAction === 'WORK_PHOTO'
+        video: wantHigh
           ? {facingMode: {ideal: liveFacing}, width: {ideal: 1920}, height: {ideal: 1440}}   // ภาพการทำงาน: เซฟลงเครื่อง ใช้ความละเอียดสูง
           : {facingMode: {ideal: liveFacing}, width: {ideal: 1024}, height: {ideal: 768}},
         audio: false
+      }).catch(function(error) {
+        // บางเครื่อง (เช่น Samsung Internet) ไม่ยอมเปิดกล้องเมื่อขอความละเอียดเฉพาะ → ลองใหม่แบบไม่ระบุขนาด
+        if (error && (error.name === 'NotAllowedError' || error.name === 'SecurityError')) throw error;
+        return navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: liveFacing}}, audio: false})
+          .catch(function() { return navigator.mediaDevices.getUserMedia({video: true, audio: false}); });
       }).then(function(stream) {
         liveStream = stream;
         // ลดแสงขาวเกิน: ถ้าเครื่องรองรับ ให้ลดการชดเชยแสงของกล้องลงเล็กน้อย
@@ -3310,7 +3316,9 @@
         if (adminWorkMode) {
           adminWorkMode = false;
           pendingAction = '';
-          showToast('เปิดกล้องในหน้านี้ไม่ได้ กรุณากด “ใช้กล้องของเครื่องแทน”', true);
+          showToast((error && error.name === 'NotAllowedError'
+            ? 'เบราว์เซอร์ไม่อนุญาตให้ใช้กล้อง · เปิดสิทธิ์กล้องในการตั้งค่าเว็บไซต์ หรือกด “ใช้กล้องของเครื่องแทน”'
+            : 'เปิดกล้องในหน้านี้ไม่ได้ กรุณากด “ใช้กล้องของเครื่องแทน”') + (error && error.name ? ' (' + error.name + ')' : ''), true);
           return;
         }
         useNativeCameraFallback('กล้องในหน้านี้ถูกบล็อก' + (error && error.name ? ' (' + error.name + ')' : ''));
@@ -4686,10 +4694,13 @@
     function startAdminWorkCamera() {
       if (!currentContext || currentContext.role !== 'ADMIN' || actAs) return;
       if (workBatchSaved) { workBatch = []; workBatchSaved = false; }
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+        showToast('เบราว์เซอร์นี้เปิดกล้องในหน้าไม่ได้ กรุณากด “ใช้กล้องของเครื่องแทน”', true);
+        return;
+      }
       adminWorkMode = true;
       pendingAction = 'WORK_PHOTO';
-      warmLocation(true);
-      openLiveCamera();
+      openLiveCamera();   // ไม่ขอพิกัดพร้อมกล้อง (บางเครื่องปฏิเสธเมื่อมีคำขอสิทธิ์ 2 อย่างพร้อมกัน) · พิกัดเริ่มอ่านตั้งแต่เปิดหน้านี้แล้ว
     }
 
     function onAdminWorkFile(event) {
