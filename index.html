@@ -1941,7 +1941,9 @@
       document.getElementById('workPhoto').addEventListener('click', startWorkPhotoCapture);
       document.getElementById('photo').addEventListener('change', previewPhoto);
       document.getElementById('photo').addEventListener('click', function(e) {
-        if (!isAndroidDevice()) return; // iPhone: capture บังคับเปิดกล้องของเครื่อง
+        // ภาพการทำงาน: ใช้กล้องในหน้าเว็บทุกเครื่อง (รวม iPhone) ถ่ายต่อเนื่องได้ ไม่ต้องกด "ใช้รูปภาพ" ทุกรูป
+        // เช็คอิน/เช็คเอาท์บน iPhone: ใช้กล้องของเครื่องตามเดิม
+        if (!isAndroidDevice() && pendingAction !== 'WORK_PHOTO') return;
         if (liveCamFailed) return; // กล้องในหน้าเปิดไม่ได้ → ใช้กล้องของเครื่อง (capture) และตรวจว่ารูปเพิ่งถ่าย
         e.preventDefault(); // Android: ลองกล้องในหน้าก่อน ไม่เปิดแกลเลอรี่
         if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
