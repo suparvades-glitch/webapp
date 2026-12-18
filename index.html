@@ -1087,6 +1087,20 @@
 .ps-person{background:#fff;border-radius:14px;padding:10px 12px;margin:6px 0;box-shadow:0 2px 8px rgba(0,0,0,.08);font-size:16px}
 .ps-person b{color:#0f2b6b}
 </style>
+<style id="safe-area-fix">
+    /* เปิดจากไอคอนหน้าจอ (iPhone): หน้าเว็บแสดงใต้แถบสถานะ → เว้นที่ด้านบน/ล่าง ให้ปุ่ม "กลับ" "รีเฟรช" กดได้ */
+    .team-wrap, .fb-wrap {
+      padding-top: calc(14px + env(safe-area-inset-top));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+      padding-bottom: calc(40px + env(safe-area-inset-bottom));
+    }
+    #actBanner { padding-top: calc(8px + env(safe-area-inset-top)); }
+    body.acting { padding-top: calc(56px + env(safe-area-inset-top)); }
+    .live-title { padding-top: calc(14px + env(safe-area-inset-top)); }
+    .live-bar { padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
+    #photoViewer { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
+  </style>
 </head>
 <body>
   <div id="splash" class="splash"><div class="spinner"></div><div>กำลังโหลด...</div></div>
