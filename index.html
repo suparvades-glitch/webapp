@@ -8,6 +8,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
+  <!-- ไอคอนหน้าจอโทรศัพท์ (Add to Home Screen) · ไฟล์อยู่ใน repo เดียวกับ index.html -->
+  <meta name="apple-mobile-web-app-title" content="เช็คอิน CG">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <style>
     :root {
       --blue: #1769aa;
@@ -914,6 +920,16 @@
     .live-bar { width: 100%; display: flex; align-items: center; justify-content: space-around; padding: 16px 12px 26px; background: #000; }
     .live-shot { width: 76px; height: 76px; border-radius: 50%; border: 5px solid #fff; background: #d9691f; box-shadow: 0 0 0 4px rgba(255,255,255,.25); }
     .live-side { border: 0; background: rgba(255,255,255,.16); color: #fff; font-size: 16px; font-weight: 700; padding: 12px 16px; border-radius: 14px; min-width: 96px; }
+    /* แถบรูปย่อ: เห็นว่าถ่ายอะไรไปแล้วบ้าง (ภาพการทำงาน) */
+    .live-strip { display: none; width: 100%; gap: 8px; padding: 8px 10px; background: #000; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+    .live-strip .ls-item { position: relative; display: inline-block; width: 64px; height: 64px; margin-right: 8px; border-radius: 10px; overflow: hidden; border: 2px solid #ffe08a; background: #222; vertical-align: top; }
+    .live-strip .ls-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .live-strip .ls-no { position: absolute; left: 3px; bottom: 2px; color: #fff; font-size: 12px; font-weight: 800; text-shadow: 0 1px 2px #000; }
+    .live-strip .ls-del { position: absolute; top: 1px; right: 1px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: rgba(0,0,0,.7); color: #fff; font-size: 15px; line-height: 22px; padding: 0; }
+    .live-strip .ls-wait { display: flex; align-items: center; justify-content: center; color: #ffe08a; font-size: 22px; }
+    .live-peek { display: none; position: absolute; inset: 0; z-index: 2; background: rgba(0,0,0,.92); flex-direction: column; align-items: center; justify-content: center; }
+    .live-peek img { max-width: 100%; max-height: 86%; object-fit: contain; }
+    .live-peek-tip { color: #ffe08a; font-size: 15px; font-weight: 700; margin-top: 10px; }
     #lineBrowserTip { display: none; position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 9000; background: #14213d; color: #ffe08a; font-size: 14px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
   </style>
   <style id="feedbackCss">
@@ -1713,6 +1729,8 @@
   <div id="liveCam" role="dialog" aria-modal="true">
     <div class="live-title" id="liveCamTitle">ถ่ายรูปยืนยัน</div>
     <video id="liveCamVideo" autoplay playsinline muted></video>
+    <div id="liveCamStrip" class="live-strip" aria-label="รูปที่ถ่ายแล้ว"></div>
+    <div id="liveCamPeek" class="live-peek" role="button" aria-label="ปิดรูปตัวอย่าง"><img alt="รูปที่ถ่ายแล้ว"><div class="live-peek-tip">แตะเพื่อปิด</div></div>
     <div class="live-bar">
       <button id="liveCamClose" type="button" class="live-side">ยกเลิก</button>
       <button id="liveCamShot" type="button" class="live-shot" aria-label="ถ่ายรูป"></button>
@@ -1921,6 +1939,7 @@
       document.getElementById('liveCamShot').addEventListener('click', takeLiveShot);
       document.getElementById('liveCamClose').addEventListener('click', onLiveCamClose);
       document.getElementById('liveCamFlip').addEventListener('click', flipLiveCamera);
+      document.getElementById('liveCamPeek').addEventListener('click', closeLivePeek);
       showLineBrowserTip();
       document.getElementById('confirmAction').addEventListener('click', confirmPendingAction);
       document.getElementById('cancelAction').addEventListener('click', cancelPendingAction);
@@ -3310,6 +3329,7 @@
         ? 'ถ่ายภาพการทำงานในร้าน' : (pendingAction === 'CHECK_OUT' ? 'ถ่ายรูปยืนยันออกงาน' : 'ถ่ายรูปยืนยันเข้างาน');
       document.getElementById('liveCamClose').textContent = pendingAction === 'WORK_PHOTO' ? 'เสร็จ' : 'ยกเลิก';
       if (pendingAction === 'WORK_PHOTO') updateLiveWorkTitle();
+      else renderLiveStrip();   // เช็คอิน/เช็คเอาท์: ไม่แสดงแถบรูปย่อ
       document.getElementById('liveCam').style.display = 'flex';
       startLiveStream().catch(function(error) {
         closeLiveCamera();
@@ -3327,6 +3347,9 @@
 
     function closeLiveCamera() {
       stopLiveStream();
+      closeLivePeek();
+      var strip = document.getElementById('liveCamStrip');
+      if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }
       document.getElementById('liveCam').style.display = 'none';
     }
 
@@ -3358,7 +3381,69 @@
     var workShotsProcessing = 0;
     var workShotsTotalThisSession = 0;
 
+    /** แถบรูปย่อในหน้ากล้อง: รูปที่ถ่ายแล้ว (แตะดูใหญ่ / กด × ลบ) + ช่องรอประมวลผล */
+    function renderLiveStrip() {
+      var strip = document.getElementById('liveCamStrip');
+      if (!strip) return;
+      if (pendingAction !== 'WORK_PHOTO' || (!workBatch.length && !workShotsProcessing)) {
+        strip.style.display = 'none';
+        strip.innerHTML = '';
+        return;
+      }
+      strip.style.display = 'block';
+      strip.innerHTML = '';
+      workBatch.forEach(function(item, index) {
+        var box = document.createElement('div');
+        box.className = 'ls-item';
+        var img = document.createElement('img');
+        img.src = item.dataUrl;
+        img.alt = 'รูปที่ ' + (index + 1);
+        img.addEventListener('click', function() { openLivePeek(item.dataUrl); });
+        var no = document.createElement('span');
+        no.className = 'ls-no';
+        no.textContent = index + 1;
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'ls-del';
+        del.textContent = '×';
+        del.setAttribute('aria-label', 'ลบรูปที่ ' + (index + 1));
+        del.addEventListener('click', function(e) {
+          e.stopPropagation();
+          workBatch.splice(index, 1);
+          if (!workBatch.length && !workShotsProcessing) workPhotoNeedsSave = false;
+          renderWorkBatch();
+          updateLiveWorkTitle();
+          updateActionFlow();
+        });
+        box.appendChild(img);
+        box.appendChild(no);
+        box.appendChild(del);
+        strip.appendChild(box);
+      });
+      for (var i = 0; i < workShotsProcessing; i++) {
+        var wait = document.createElement('div');
+        wait.className = 'ls-item ls-wait';
+        wait.textContent = '⏳';
+        strip.appendChild(wait);
+      }
+      strip.scrollLeft = strip.scrollWidth;
+    }
+
+    function openLivePeek(src) {
+      var peek = document.getElementById('liveCamPeek');
+      peek.querySelector('img').src = src;
+      peek.style.display = 'flex';
+    }
+
+    function closeLivePeek() {
+      var peek = document.getElementById('liveCamPeek');
+      if (!peek) return;
+      peek.style.display = 'none';
+      peek.querySelector('img').removeAttribute('src');
+    }
+
     function updateLiveWorkTitle() {
+      renderLiveStrip();
       var title = document.getElementById('liveCamTitle');
       if (!title || pendingAction !== 'WORK_PHOTO') return;
       title.textContent = 'ถ่ายภาพการทำงาน · ถ่ายแล้ว ' + workBatch.length + ' รูป' +
