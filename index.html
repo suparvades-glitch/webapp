@@ -930,6 +930,9 @@
     .live-peek { display: none; position: absolute; inset: 0; z-index: 2; background: rgba(0,0,0,.92); flex-direction: column; align-items: center; justify-content: center; }
     .live-peek img { max-width: 100%; max-height: 86%; object-fit: contain; }
     .live-peek-tip { color: #ffe08a; font-size: 15px; font-weight: 700; margin-top: 10px; }
+    .live-native { display: none; margin: 0 auto 8px; padding: 8px 16px; border: 1.5px solid #ffe08a; border-radius: 999px; background: rgba(255,255,255,.08); color: #ffe08a; font-size: 15px; font-weight: 700; text-align: center; cursor: pointer; }
+    .visually-hidden-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; left: -9999px; }
+    .native-work-btn { display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; }
     #lineBrowserTip { display: none; position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 9000; background: #14213d; color: #ffe08a; font-size: 14px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
   </style>
   <style id="feedbackCss">
@@ -1246,7 +1249,7 @@
       <label class="admin-work-label" for="adminWorkPlace">เลือกสาขา (จาก MASTER)</label>
       <select id="adminWorkPlace"><option value="">กำลังโหลดสาขาจาก MASTER...</option></select>
       <button id="adminWorkCamera" type="button" class="action-button confirm-button">📸 เปิดกล้องถ่ายภาพ</button>
-      <label for="adminWorkFile" class="action-button cancel-button">📷 ใช้กล้องของเครื่องแทน</label>
+      <label for="adminWorkFile" class="action-button cancel-button">📷 ถ่ายด้วยกล้องของเครื่อง (ภาพสวยสุด)</label>
       <input id="adminWorkFile" type="file" accept="image/*" capture="environment" style="display:none">
       <div id="adminWorkTray" class="save-result-area" style="display:none">
         <div id="adminWorkTitle" class="result-title"></div>
@@ -1520,6 +1523,7 @@
         <div id="workBatchTitle" class="result-title"></div>
         <div id="workBatchThumbs" class="batch-thumbs"></div>
         <button id="workBatchMore" type="button" class="action-button confirm-button">📸 ถ่ายรูปต่อ</button>
+        <label for="nativeWorkFile" class="action-button cancel-button native-work-btn">📷 ถ่ายด้วยกล้องของเครื่อง (ภาพสวยสุด)</label>
         <button id="workBatchSave" type="button" class="action-button save-mobile">
           <span class="gallery-icon">📲</span>
           <span class="gallery-copy"><strong id="workBatchSaveText">บันทึกทั้งหมดลงเครื่อง</strong><small>แตะครั้งเดียว · รูปทุกใบที่ถ่ายไว้</small></span>
@@ -1742,6 +1746,7 @@
   <div id="photoSyncBanner" class="photo-sync" style="display:none" role="status"></div>
   <div id="liveCam" role="dialog" aria-modal="true">
     <div class="live-title" id="liveCamTitle">ถ่ายรูปยืนยัน</div>
+    <label for="nativeWorkFile" id="liveCamNative" class="live-native">📷 ใช้กล้องของเครื่อง (ภาพสวยสุด)</label>
     <video id="liveCamVideo" autoplay playsinline muted></video>
     <div id="liveCamStrip" class="live-strip" aria-label="รูปที่ถ่ายแล้ว"></div>
     <div id="liveCamPeek" class="live-peek" role="button" aria-label="ปิดรูปตัวอย่าง"><img alt="รูปที่ถ่ายแล้ว"><div class="live-peek-tip">แตะเพื่อปิด</div></div>
@@ -1751,6 +1756,8 @@
       <button id="liveCamFlip" type="button" class="live-side">สลับกล้อง</button>
     </div>
   </div>
+  <!-- ภาพการทำงาน: ถ่ายด้วยแอปกล้องของเครื่อง (มี HDR · ภาพสวยกว่ากล้องในหน้าเว็บ) -->
+  <input id="nativeWorkFile" type="file" accept="image/*" capture="environment" class="visually-hidden-file" aria-hidden="true" tabindex="-1">
   <div id="lineBrowserTip" role="note">กำลังเปิดใน LINE · ถ้ากล้องไม่ขึ้น ให้แตะ ⋮ มุมขวาบน แล้วเลือก “เปิดในเบราว์เซอร์” (Chrome)</div>
   <div id="leaveDoneModal" class="pop-overlay" role="dialog" aria-modal="true">
     <div class="pop-card">
@@ -1956,6 +1963,9 @@
       document.getElementById('liveCamClose').addEventListener('click', onLiveCamClose);
       document.getElementById('liveCamFlip').addEventListener('click', flipLiveCamera);
       document.getElementById('liveCamPeek').addEventListener('click', closeLivePeek);
+      // กดใช้กล้องของเครื่องจากหน้ากล้องในเว็บ: ปิดกล้องในเว็บก่อน (ไม่ preventDefault เพื่อให้เปิดกล้องของเครื่อง)
+      document.getElementById('liveCamNative').addEventListener('click', function() { closeLiveCamera(); });
+      document.getElementById('nativeWorkFile').addEventListener('change', onNativeWorkFile);
       showLineBrowserTip();
       document.getElementById('confirmAction').addEventListener('click', confirmPendingAction);
       document.getElementById('cancelAction').addEventListener('click', cancelPendingAction);
@@ -3346,6 +3356,7 @@
       document.getElementById('liveCamClose').textContent = pendingAction === 'WORK_PHOTO' ? 'เสร็จ' : 'ยกเลิก';
       if (pendingAction === 'WORK_PHOTO') updateLiveWorkTitle();
       else renderLiveStrip();   // เช็คอิน/เช็คเอาท์: ไม่แสดงแถบรูปย่อ
+      document.getElementById('liveCamNative').style.display = pendingAction === 'WORK_PHOTO' ? 'block' : 'none';
       document.getElementById('liveCam').style.display = 'flex';
       startLiveStream().catch(function(error) {
         closeLiveCamera();
@@ -3354,7 +3365,7 @@
           pendingAction = '';
           showToast((error && error.name === 'NotAllowedError'
             ? 'เบราว์เซอร์ไม่อนุญาตให้ใช้กล้อง · เปิดสิทธิ์กล้องในการตั้งค่าเว็บไซต์ หรือกด “ใช้กล้องของเครื่องแทน”'
-            : 'เปิดกล้องในหน้านี้ไม่ได้ กรุณากด “ใช้กล้องของเครื่องแทน”') + (error && error.name ? ' (' + error.name + ')' : ''), true);
+            : 'เปิดกล้องในหน้านี้ไม่ได้ กรุณากด “ถ่ายด้วยกล้องของเครื่อง”') + (error && error.name ? ' (' + error.name + ')' : ''), true);
           return;
         }
         useNativeCameraFallback('กล้องในหน้านี้ถูกบล็อก' + (error && error.name ? ' (' + error.name + ')' : ''));
@@ -3510,6 +3521,33 @@
     }
 
     // กด “เสร็จ” ในกล้อง: ปิดกล้อง แล้วไปที่ถาดรูป (ถ้ายังไม่ได้ถ่ายเลย = ยกเลิกปกติ)
+    /** รูปจากแอปกล้องของเครื่อง → เข้าถาดรูปเดียวกับกล้องในหน้าเว็บ (ใส่ลายน้ำ/พิกัดเหมือนกัน) */
+    function onNativeWorkFile(event) {
+      var file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file || !currentContext) return;
+      if (isStalePhotoFile(file)) {
+        showToast('ใช้ได้เฉพาะรูปที่เพิ่งถ่าย กรุณาถ่ายใหม่', true);
+        return;
+      }
+      if (workBatchSaved) { workBatch = []; workBatchSaved = false; }
+      queueWorkShot(file);
+      if (adminWorkMode || currentContext.role === 'ADMIN') {
+        adminWorkMode = false;
+        pendingAction = '';
+        renderAdminWork();
+        return;
+      }
+      if (pendingAction === 'WORK_PHOTO') {
+        pendingAction = '';
+        clearPendingPhoto();
+        document.getElementById('cameraArea').style.display = 'none';
+      }
+      renderWorkBatch();
+      updateButtons();
+      updateActionFlow();
+    }
+
     function onLiveCamClose() {
       if (adminWorkMode) {
         closeLiveCamera();
@@ -4796,7 +4834,7 @@
       if (!currentContext || currentContext.role !== 'ADMIN' || actAs) return;
       if (workBatchSaved) { workBatch = []; workBatchSaved = false; }
       if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
-        showToast('เบราว์เซอร์นี้เปิดกล้องในหน้าไม่ได้ กรุณากด “ใช้กล้องของเครื่องแทน”', true);
+        showToast('เบราว์เซอร์นี้เปิดกล้องในหน้าไม่ได้ กรุณากด “ถ่ายด้วยกล้องของเครื่อง”', true);
         return;
       }
       adminWorkMode = true;
